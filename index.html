@@ -186,6 +186,7 @@ let baseline = null;
 let historyBaseline = null;
 let audio;
 let enabled = false;
+let alarmUntil = 0;
 
 const labels = {
 waiting:'접수 대기',
@@ -263,7 +264,9 @@ return b;
 
 }
 
-// 소리 및 진동 알림
+// 강화된 소리 및 진동 알림
+// 강한 경고음 3회 반복
+// 중복 알림 방지
 
 function beep(){
 
@@ -273,27 +276,79 @@ try{
 
 if(audio?.state === 'running'){
 
+const now = audio.currentTime;
+
+if(now < alarmUntil)return;
+
+alarmUntil = now + 3;
+
+for(let i=0;i<3;i++){
+
 const o = audio.createOscillator();
 const g = audio.createGain();
 
-o.frequency.value = 880;
-g.gain.value = .12;
+const start = now + i * 1.1;
+
+o.type = 'square';
+
+o.frequency.setValueAtTime(
+1200,start
+);
+
+o.frequency.setValueAtTime(
+1800,start + 0.3
+);
+
+g.gain.setValueAtTime(
+0,start
+);
+
+g.gain.linearRampToValueAtTime(
+0.8,start + 0.02
+);
+
+g.gain.setValueAtTime(
+0.8,start + 0.7
+);
+
+g.gain.linearRampToValueAtTime(
+0,start + 0.8
+);
 
 o.connect(g);
 g.connect(audio.destination);
 
-o.start();
-o.stop(audio.currentTime + .35);
+o.start(start);
+o.stop(start + 0.8);
+
+o.onended = ()=>{
+
+o.disconnect();
+g.disconnect();
+
+};
 
 }
 
-navigator.vibrate?.([200,100,200]);
+}
+
+navigator.vibrate?.([
+
+800,300,
+800,300,
+800
+
+]);
 
 }catch(e){
+
 console.warn(e);
+
 }
 
 }
+
+// 알림 켜기 및 끄기
 
 $('sound').onclick = async ()=>{
 
@@ -326,7 +381,9 @@ $('sound').textContent = '알림 끄기';
 beep();
 
 }catch(e){
+
 error(e);
+
 }
 
 };
