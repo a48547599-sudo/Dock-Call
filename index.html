@@ -1,4 +1,4 @@
- 
+
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -7,35 +7,16 @@
 <title>DOCK CALL</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172b45}
-header{background:#142d46;color:white;padding:24px 20px}
-h1{margin:0;font-size:28px}
-header p{margin:8px 0 0;color:#cbd5e1}
+body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#142d46}
+header{background:#142d46;color:white;padding:24px}
+h1{margin:0}
 main{max-width:650px;margin:auto;padding:16px}
-section{background:white;padding:16px;border-radius:14px;margin-bottom:14px}
-h2{font-size:18px;margin:0 0 15px}
-button,select{font:inherit}
-button{border:0;border-radius:10px;padding:14px;font-weight:bold;cursor:pointer}
-button:disabled{opacity:.45}
-.tabs,.actions,.stats{display:flex;gap:8px}
-.tabs button,.actions button{flex:1}
-.tabs button{background:#e2e8f0}
-.tabs .active{background:#142d46;color:white}
-#docks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.dock{background:#eaf0f6;font-size:22px;color:#142d46}
-.dock.selected{background:#142d46;color:white}
-.dock.busy{outline:2px solid #f59e0b}
-.unload{background:#2563eb;color:white}
-.load{background:#ea780c;color:white}
-#selected{text-align:center;font-size:23px;font-weight:bold}
-.stat{flex:1;background:#f1f5f9;padding:12px;text-align:center;border-radius:10px;font-size:13px}
-.stat b{display:block;font-size:25px;margin-top:6px}
-.job{border:1px solid #dce3eb;border-radius:12px;padding:14px;margin:10px 0}
-.job h3{margin:0 0 8px}
-.job p{font-size:14px;color:#64748b}
-.job button{width:100%;margin-top:8px}
-select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin-top:10px}
-.notice{font-size:12px;color:#64748b;line-height:1.6;text-align:center}
+section{background:white;padding:20px;border-radius:16px;margin-bottom:16px}
+input,button,select{font:inherit;padding:14px;border-radius:10px;width:100%;margin-top:10px}
+input,select{border:1px solid #cbd5e1}
+button{border:0;background:#142d46;color:white;font-weight:bold}
+button:disabled{opacity:.5}
+p{line-height:1.6}
 </style>
 </head>
 <body>
@@ -44,135 +25,120 @@ select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin
 <p>상·하차 실시간 호출 시스템</p>
 </header>
 <main>
-<section>
-<div class="tabs">
-<button id="admin" onclick="changeRole('admin')">관리자</button>
-<button id="worker" onclick="changeRole('worker')">작업자</button>
-</div>
-<select id="person" onchange="render()"></select>
-</section>
-<section class="stats">
-<div class="stat">접수 대기<b id="waiting">0</b></div>
-<div class="stat">작업 중<b id="working">0</b></div>
-<div class="stat">종료 대기<b id="pending">0</b></div>
-</section>
-<section id="control">
-<h2>도크 번호 선택</h2>
-<div id="docks"></div>
-<p id="selected">7번 도크</p>
-<div class="actions">
-<button class="unload" onclick="callJob('하차')">하차 호출</button>
-<button class="load" onclick="callJob('상차')">상차 호출</button>
-</div>
+<section id="login" hidden>
+<h2>닉네임 접속</h2>
+<input id="nickname" maxlength="30" placeholder="닉네임을 입력하세요">
+<button id="register">접속 신청</button>
 </section>
 <section>
-<h2>작업 현황</h2>
-<div id="jobs"></div>
+<p id="status">서버 연결 중...</p>
 </section>
-<section>
-<h2>완료 이력</h2>
-<div id="history"></div>
+<section id="admin" hidden>
+<h2>사용자 승인 관리</h2>
+<div id="users"></div>
 </section>
-<p class="notice">테스트 버전 · 현재 기기에만 저장됩니다.<br>지게차 운행 중 휴대폰 조작 금지</p>
 </main>
-<script>
-let role='admin',dock=7;
-let jobs=JSON.parse(localStorage.getItem('dockJobs')||'[]');
-const el=id=>document.getElementById(id);
-const now=()=>new Date().toLocaleString('ko-KR');
-function save(){
-localStorage.setItem('dockJobs',JSON.stringify(jobs));
-render();
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import { getFirestore, doc, setDoc, updateDoc, onSnapshot, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+const app = initializeApp({
+apiKey:"AIzaSyALVI5SNfbBXKI_oF4GegsSZJvqTQkaK30",
+authDomain:"dock-call.firebaseapp.com",
+projectId:"dock-call",
+storageBucket:"dock-call.firebasestorage.app",
+messagingSenderId:"360137254876",
+appId:"1:360137254876:web:edf58c943536fba4fcd119"
+});
+
+const auth = getAuth(app);
+const db = getFirestore(app);
+const el = id => document.getElementById(id);
+let uid;
+let stopUsers;
+
+function error(e){
+el("status").textContent = "오류: " + e.message;
 }
-function changeRole(r){
-role=r;
-el('person').innerHTML='';
-let count=r==='admin'?10:20;
-for(let i=1;i<=count;i++){
-let o=document.createElement('option');
-o.textContent=(r==='admin'?'관리자 ':'작업자 ')+i;
-el('person').appendChild(o);
-}
-render();
-}
-function selectDock(n){dock=n;render()}
-function callJob(type){
-if(role!=='admin')return;
-if(jobs.some(j=>j.dock===dock&&j.status<3)){
-alert('이미 진행 중인 도크입니다.');
+
+onAuthStateChanged(auth, async user => {
+if(!user){
+try{await signInAnonymously(auth);}
+catch(e){error(e);}
 return;
 }
-jobs.unshift({id:Date.now(),dock,type,status:0,caller:el('person').value,called:now()});
-save();
+uid = user.uid;
+
+onSnapshot(doc(db,"users",uid), snap => {
+if(stopUsers){stopUsers();stopUsers=null;}
+el("admin").hidden=true;
+el("login").hidden=snap.exists();
+
+if(!snap.exists()){
+el("status").textContent="닉네임을 입력해 주세요.";
+return;
 }
-function accept(id){
-let j=jobs.find(x=>x.id===id);
-if(role!=='worker'||!j||j.status!==0)return;
-j.owner=el('person').value;
-j.accepted=now();
-j.status=1;
-save();
+
+const data=snap.data();
+
+if(!data.approved){
+el("status").textContent=data.nickname+"님, 관리자 승인 대기 중입니다.";
+return;
 }
-function complete(id){
-let j=jobs.find(x=>x.id===id);
-if(role!=='worker'||!j||j.status!==1||j.owner!==el('person').value)return;
-j.status=2;
-j.completed=now();
-save();
-}
-function closeJob(id){
-let j=jobs.find(x=>x.id===id);
-if(role!=='admin'||!j||j.status!==2)return;
-j.status=3;
-j.closed=now();
-j.closer=el('person').value;
-save();
-}
-function cancelJob(id){
-if(role!=='admin')return;
-if(!confirm('호출을 취소하시겠습니까?'))return;
-jobs=jobs.filter(j=>j.id!==id||j.status!==0);
-save();
-}
-function render(){
-el('admin').className=role==='admin'?'active':'';
-el('worker').className=role==='worker'?'active':'';
-el('control').style.display=role==='admin'?'block':'none';
-el('docks').innerHTML='';
-for(let n=7;n<=34;n++){
-let b=document.createElement('button');
-b.textContent=n;
-b.className='dock'+(n===dock?' selected':'')+(jobs.some(j=>j.dock===n&&j.status<3)?' busy':'');
-b.onclick=()=>selectDock(n);
-el('docks').appendChild(b);
-}
-el('selected').textContent=dock+'번 도크';
-el('waiting').textContent=jobs.filter(j=>j.status===0).length;
-el('working').textContent=jobs.filter(j=>j.status===1).length;
-el('pending').textContent=jobs.filter(j=>j.status===2).length;
-el('jobs').innerHTML='';
-el('history').innerHTML='';
-jobs.forEach(j=>{
-let box=document.createElement('div');
-box.className='job';
-box.innerHTML='<h3>'+j.dock+'번 도크 · '+j.type+'</h3><strong>'+['접수 대기','작업 중','관리자 종료 대기','최종 종료'][j.status]+'</strong><p>호출: '+j.caller+' / '+j.called+'</p><p>담당: '+(j.owner||'미배정')+'</p>'+(j.accepted?'<p>접수: '+j.accepted+'</p>':'')+(j.completed?'<p>완료: '+j.completed+'</p>':'')+(j.closed?'<p>최종 종료: '+j.closer+' / '+j.closed+'</p>':'');
-function btn(text,fn){
-let b=document.createElement('button');
-b.textContent=text;
-b.className='unload';
-b.onclick=fn;
-box.appendChild(b);
-}
-if(role==='worker'&&j.status===0)btn('작업 접수',()=>accept(j.id));
-if(role==='worker'&&j.status===1&&j.owner===el('person').value)btn('내 작업 완료',()=>complete(j.id));
-if(role==='admin'&&j.status===2)btn('최종 작업 종료',()=>closeJob(j.id));
-if(role==='admin'&&j.status===0)btn('호출 취소',()=>cancelJob(j.id));
-el(j.status===3?'history':'jobs').appendChild(box);
+
+el("status").textContent=data.nickname+"님 접속 완료 ("+(data.role==="admin"?"관리자":"작업자")+")";
+
+if(data.role==="admin"){
+el("admin").hidden=false;
+stopUsers=onSnapshot(collection(db,"users"), list=>{
+el("users").replaceChildren();
+list.forEach(item=>{
+const u=item.data();
+if(u.approved)return;
+
+const box=document.createElement("section");
+const name=document.createElement("strong");
+name.textContent=u.nickname+" - 승인 대기";
+
+const role=document.createElement("select");
+role.add(new Option("작업자","worker"));
+role.add(new Option("관리자","admin"));
+
+const btn=document.createElement("button");
+btn.textContent="승인";
+btn.onclick=async()=>{
+btn.disabled=true;
+try{
+await updateDoc(doc(db,"users",item.id),{
+approved:true,
+role:role.value
 });
-if(!el('jobs').children.length)el('jobs').textContent='진행 중인 작업이 없습니다.';
-if(!el('history').children.length)el('history').textContent='완료된 작업이 없습니다.';
+}catch(e){error(e);btn.disabled=false;}
+};
+
+box.append(name,role,btn);
+el("users").append(box);
+});
+},error);
 }
-changeRole('admin');
+},error);
+});
+
+el("register").onclick=async()=>{
+const nickname=el("nickname").value.trim();
+if(!nickname||!uid)return;
+el("register").disabled=true;
+try{
+await setDoc(doc(db,"users",uid),{
+nickname,
+role:"worker",
+approved:false,
+createdAt:serverTimestamp()
+});
+}catch(e){error(e);}
+finally{el("register").disabled=false;}
+};
 </script>
 </body>
 </html>
