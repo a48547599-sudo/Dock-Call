@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DOCK CALL</title>
+
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -23,14 +24,13 @@ input{width:100%;border:1px solid #cbd5e1;margin-bottom:10px}
 .row,.stats{display:flex;gap:8px;flex-wrap:wrap}
 .row>*{flex:1}
 .stat{flex:1;background:#eef2f8;border-radius:10px;padding:12px 4px;text-align:center;font-size:13px}
-.stat strong{display:block;font-size:26px;margin-top:8px}
+.stat strong{display:block;font-size:30px;margin-top:8px}
 #docks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .dock{background:#e8edf2;color:#142d46;font-size:22px}
-.dock small{display:block;font-size:11px}
+.dock small{display:block;font-size:11px;margin-top:5px}
 .dock.selected{outline:3px solid #142d46;background:#142d46;color:white}
 .waiting{background:#fef3c7;color:#92400e}
 .working{background:#dbeafe;color:#1d4ed8}
-.finish_waiting{background:#f3e8ff;color:#7e22ce}
 .item{padding:14px 0;border-bottom:1px solid #e2e8f0}
 .item p{margin:8px 0}
 .item button{margin:4px 4px 0 0}
@@ -39,6 +39,9 @@ input{width:100%;border:1px solid #cbd5e1;margin-bottom:10px}
 #message{overflow-wrap:anywhere}
 .load{background:#2563eb}
 .unload{background:#0f766e}
+.complete{background:#0f766e;width:100%}
+.full{width:100%}
+.timer{font-size:17px;font-weight:bold;color:#2563eb}
 </style>
 </head>
 
@@ -59,7 +62,7 @@ input{width:100%;border:1px solid #cbd5e1;margin-bottom:10px}
 <section id="login" hidden>
 <h2>닉네임 접속</h2>
 <input id="nickname" maxlength="30" placeholder="닉네임 입력">
-<button id="join">접속하기</button>
+<button id="join" class="full">접속하기</button>
 </section>
 
 <section id="profile" hidden>
@@ -83,19 +86,14 @@ input{width:100%;border:1px solid #cbd5e1;margin-bottom:10px}
 <section>
 <div class="stats">
 
-<div class="stat">
+<div class="stat waiting">
 접수 대기
 <strong id="waiting">0</strong>
 </div>
 
-<div class="stat">
+<div class="stat working">
 작업 중
 <strong id="working">0</strong>
-</div>
-
-<div class="stat">
-종료 대기
-<strong id="finish_waiting">0</strong>
 </div>
 
 </div>
@@ -116,6 +114,7 @@ input{width:100%;border:1px solid #cbd5e1;margin-bottom:10px}
 <button id="unload" class="unload">하차 호출</button>
 <button id="load" class="load">상차 호출</button>
 </div>
+
 </section>
 
 <section>
@@ -185,13 +184,13 @@ let busy = false;
 let streams = [];
 let stopProfile;
 let baseline = null;
+let historyBaseline = null;
 let audio;
 let enabled = false;
 
 const labels = {
 waiting:"접수 대기",
-working:"작업 중",
-finish_waiting:"종료 대기"
+working:"작업 중"
 };
 
 const show = (id,v) => $(id).hidden = !v;
@@ -213,10 +212,12 @@ users = [];
 history = [];
 live = false;
 baseline = null;
+historyBaseline = null;
 selected.clear();
 }
 
 async function action(fn){
+
 if(busy)return;
 
 busy = true;
@@ -230,30 +231,43 @@ error(e);
 busy = false;
 render();
 }
+
 }
 
 function el(tag,text,parent,cls){
+
 const e = document.createElement(tag);
 e.textContent = text;
+
 if(cls)e.className = cls;
+
 parent.append(e);
+
 return e;
+
 }
 
 function button(parent,text,fn,disabled=false,cls=""){
+
 const b = el("button",text,parent,cls);
+
 b.disabled = disabled || busy;
 b.onclick = ()=>action(fn);
+
 return b;
+
 }
 
 // 소리 및 진동 알림
 
 function beep(){
+
 if(!enabled)return;
 
 try{
+
 if(audio?.state === "running"){
+
 const o = audio.createOscillator();
 const g = audio.createGain();
 
@@ -265,6 +279,7 @@ g.connect(audio.destination);
 
 o.start();
 o.stop(audio.currentTime + .35);
+
 }
 
 navigator.vibrate?.([200,100,200]);
@@ -272,31 +287,42 @@ navigator.vibrate?.([200,100,200]);
 }catch(e){
 console.warn(e);
 }
+
 }
 
 $("sound").onclick = async ()=>{
+
 try{
 
 if(enabled){
+
 enabled = false;
 $("sound").textContent = "알림 켜기";
+
 return;
+
 }
 
 const A = window.AudioContext || window.webkitAudioContext;
 
 if(A){
+
 audio ||= new A();
+
 await audio.resume();
+
 }
 
 enabled = true;
+
 $("sound").textContent = "알림 끄기";
+
 beep();
 
 }catch(e){
 error(e);
 }
+
 };
 
 // 익명 인증 및 사용자 승인
@@ -309,22 +335,30 @@ clear();
 me = null;
 uid = u?.uid;
 
-["login","profile","dashboard"].forEach(x=>show(x,false));
+["login","profile","dashboard"].forEach(
+x=>show(x,false)
+);
 
 if(!u){
+
 try{
 await signInAnonymously(auth);
 }catch(e){
 error(e);
 }
+
 return;
+
 }
 
 stopProfile = onSnapshot(
+
 doc(db,"users",uid),
+
 s=>{
 
 const old = me;
+
 me = s.exists() ? s.data() : null;
 
 show("login",!me);
@@ -335,34 +369,53 @@ if(!me?.approved){
 
 clear();
 
-$("connection").textContent = "Firebase 인증 연결 완료";
+$("connection").textContent =
+"Firebase 인증 연결 완료";
 
 if(me){
+
 $("profileText").textContent =
-me.nickname + "님, 관리자 승인 대기 중입니다.";
+me.nickname +
+"님, 관리자 승인 대기 중입니다.";
+
 }
 
 return;
+
 }
 
 const admin = me.role === "admin";
 
 $("profileText").textContent =
-me.nickname + "님 접속 완료 (" +
-(admin ? "관리자" : "작업자") + ")";
+me.nickname +
+"님 접속 완료 (" +
+(admin ? "관리자" : "작업자") +
+")";
 
-["approval","adminPanel","historyPanel"].forEach(x=>show(x,admin));
+[
+"approval",
+"adminPanel",
+"historyPanel"
+].forEach(x=>show(x,admin));
 
 if(old?.role !== me.role){
+
 clear();
+
 }
 
 if(!streams.length){
 
+// 실시간 호출 목록
+
 streams.push(
+
 onSnapshot(
+
 collection(db,"calls"),
+
 {includeMetadataChanges:true},
+
 s=>{
 
 calls = s.docs.map(d=>({
@@ -381,77 +434,170 @@ $("connection").textContent = live
 if(live){
 
 const next = new Map(
-calls.map(c=>[c.id,c.status])
+
+calls.map(c=>[
+c.id,
+c.historyId + ":" + c.status
+])
+
 );
 
+// 작업자 신규 호출 알림
+
 if(
+
+!admin &&
 baseline &&
 calls.some(c=>
-(admin
-? c.status === "finish_waiting"
-: c.status === "waiting")
-&& baseline.get(c.id) !== c.status
+
+c.status === "waiting" &&
+
+baseline.get(c.id) !==
+c.historyId + ":" + c.status
+
 )
+
 ){
+
 beep();
+
+message("새로운 도크 호출이 등록되었습니다.");
+
 }
 
 baseline = next;
+
 }
 
 render();
 
 },
+
 e=>{
+
 live = false;
 render();
 error(e);
+
 }
+
 )
+
 );
 
 if(admin){
 
+// 사용자 관리 목록
+
 streams.push(
+
 onSnapshot(
+
 collection(db,"users"),
+
 s=>{
+
 users = s.docs.map(d=>({
 ...d.data(),
 id:d.id
 }));
+
 render();
+
 },
+
 error
+
 )
+
 );
 
+// 작업 이력 및 관리자 종료 알림
+
 streams.push(
+
 onSnapshot(
+
 query(
 collection(db,"history"),
 orderBy("closedAt","desc"),
 limit(100)
 ),
+
+{includeMetadataChanges:true},
+
 s=>{
-history = s.docs.map(d=>d.data());
-render();
-},
-error
-)
+
+history = s.docs.map(d=>({
+...d.data(),
+id:d.id
+}));
+
+if(
+!s.metadata.fromCache &&
+!s.metadata.hasPendingWrites
+){
+
+const next = new Set(
+history.map(c=>c.id)
+);
+
+if(historyBaseline){
+
+const completed = history.filter(
+c=>!historyBaseline.has(c.id)
+);
+
+if(completed.length){
+
+beep();
+
+message(
+
+completed.map(
+c=>c.dock+"번"
+).join(", ") +
+
+" 도크 작업 종료 완료. 재호출 가능합니다."
+
 );
 
 }
+
+}
+
+historyBaseline = next;
+
 }
 
 render();
 
 },
-e=>{
-clear();
-show("dashboard",false);
-error(e);
+
+error
+
+)
+
+);
+
 }
+
+}
+
+render();
+
+},
+
+e=>{
+
+clear();
+
+show("dashboard",false);
+
+error(e);
+
+}
+
 );
 
 });
@@ -463,7 +609,9 @@ $("join").onclick = ()=>action(async ()=>{
 const nickname = $("nickname").value.trim();
 
 if(!uid || !nickname || nickname.length > 30){
+
 throw Error("닉네임을 1~30자로 입력하세요.");
+
 }
 
 await runTransaction(db,async tx=>{
@@ -473,10 +621,12 @@ const r = doc(db,"users",uid);
 if(!(await tx.get(r)).exists()){
 
 tx.set(r,{
+
 nickname,
 role:"worker",
 approved:false,
 createdAt:serverTimestamp()
+
 });
 
 }
@@ -490,17 +640,25 @@ message("등록 완료. 관리자 승인을 기다려 주세요.");
 // 시간 계산
 
 function date(t){
+
 return t?.toDate?.().toLocaleString("ko-KR") || "-";
+
 }
 
 function ms(t){
+
 return t?.toMillis?.() ?? null;
+
 }
 
 function duration(a,b){
 
 const x = ms(a);
-const y = typeof b === "number" ? b : ms(b);
+
+const y =
+typeof b === "number"
+? b
+: ms(b);
 
 if(x === null || y === null)return "-";
 
@@ -510,20 +668,35 @@ Math.floor((y-x)/1000)
 );
 
 return [
+
 Math.floor(s/3600),
 Math.floor(s/60)%60,
 s%60
-].map(n=>String(n).padStart(2,"0")).join(":");
+
+].map(n=>
+String(n).padStart(2,"0")
+).join(":");
 
 }
 
 function timing(c){
 
 return "대기 " +
-duration(c.createdAt,c.acceptedAt || Date.now()) +
+
+duration(
+c.createdAt,
+c.acceptedAt || Date.now()
+) +
+
 " · 작업 " +
+
 (c.acceptedAt
-? duration(c.acceptedAt,c.finishedAt || Date.now())
+
+? duration(
+c.acceptedAt,
+c.finishedAt || c.closedAt || Date.now()
+)
+
 : "-");
 
 }
@@ -537,20 +710,28 @@ if(!me?.approved)return;
 const admin = me.role === "admin";
 
 Object.keys(labels).forEach(k=>{
+
 $(k).textContent =
 calls.filter(c=>c.status === k).length;
+
 });
 
 // 도크 다중 선택
 
 const occupied = new Set(
+
 calls.map(c=>c.id)
+
 );
 
 for(const id of selected){
+
 if(occupied.has(id)){
+
 selected.delete(id);
+
 }
+
 }
 
 $("docks").replaceChildren();
@@ -562,16 +743,31 @@ const id = String(i);
 const c = calls.find(x=>x.id === id);
 
 const b = el(
+
 "button",
 id,
 $("docks"),
+
 "dock " +
+
 (selected.has(id) ? "selected " : "") +
+
 (c?.status || "")
+
 );
 
 if(c){
-el("small",labels[c.status],b);
+
+el(
+"small",
+labels[c.status] || "사용 중",
+b
+);
+
+}else if(selected.has(id)){
+
+el("small","✓ 선택",b);
+
 }
 
 b.disabled =
@@ -585,9 +781,13 @@ String(selected.has(id))
 b.onclick = ()=>{
 
 if(selected.has(id)){
+
 selected.delete(id);
+
 }else{
+
 selected.add(id);
+
 }
 
 render();
@@ -597,11 +797,15 @@ render();
 }
 
 const ids = [...selected].sort(
+
 (a,b)=>Number(a)-Number(b)
+
 );
 
 $("selectedText").textContent = ids.length
+
 ? ids.length + "개 선택: " + ids.join(", ") + "번"
+
 : "호출할 도크를 선택하세요.";
 
 $("load").textContent =
@@ -612,12 +816,15 @@ $("unload").textContent =
 
 $("load").disabled =
 $("unload").disabled =
+
 busy || !live || !admin || !ids.length;
 
 $("selectAll").disabled =
+
 busy || !live || !admin || occupied.size >= 28;
 
 $("clearSelection").disabled =
+
 busy || !ids.length;
 
 // 실시간 호출 현황
@@ -627,88 +834,131 @@ $("calls").replaceChildren();
 if(!calls.length){
 
 el(
+
 "p",
+
 live
+
 ? "현재 등록된 호출이 없습니다."
+
 : "호출 현황 연결 중...",
+
 $("calls")
+
 );
 
 }
 
 for(const c of [...calls].sort(
+
 (a,b)=>Number(a.id)-Number(b.id)
+
 )){
 
-const r = el("div","",$("calls"),"item");
+const r = el(
+"div",
+"",
+$("calls"),
+"item"
+);
 
 el(
+
 "strong",
+
 c.dock + "번 도크 · " +
+
 (c.type === "loading" ? "상차" : "하차"),
+
+r
+
+);
+
+el(
+"p",
+labels[c.status] || "이전 버전 작업",
 r
 );
 
-el("p",labels[c.status],r);
-
 el(
+
 "p",
 "호출: " + date(c.createdAt),
 r,
 "muted"
+
 );
 
 if(c.workerUid){
 
 el(
+
 "p",
+
 "담당: " +
+
 (
+
 c.workerName ||
-users.find(u=>u.id === c.workerUid)?.nickname ||
-(c.workerUid === uid ? me.nickname : "다른 작업자")
+
+users.find(
+u=>u.id === c.workerUid
+)?.nickname ||
+
+(c.workerUid === uid
+? me.nickname
+: "다른 작업자")
+
 ),
+
 r
+
 );
 
 }
 
-const t = el("p",timing(c),r);
+const t = el(
+"p",
+timing(c),
+r,
+"timer"
+);
+
 t.dataset.call = c.id;
+
+// 작업자 접수
 
 if(!admin && c.status === "waiting"){
 
 button(
+
 r,
 "작업 접수",
-()=>transition(c.id,"accept"),
+()=>acceptCall(c.id,c.historyId),
 !live
+
 );
 
 }
 
+// 작업자 직접 종료
+
 if(
+
 !admin &&
 c.status === "working" &&
 c.workerUid === uid
+
 ){
 
 button(
+
 r,
-"작업 완료 요청",
-()=>transition(c.id,"finish"),
-!live
-);
+"작업 종료",
+()=>finishCall(c.id,c.historyId),
+!live,
+"complete"
 
-}
-
-if(admin && c.status === "finish_waiting"){
-
-button(
-r,
-"최종 종료",
-()=>close(c.id),
-!live
 );
 
 }
@@ -724,88 +974,136 @@ if(!admin)return;
 
 for(const u of users){
 
-const r = el("div","",$("users"),"item");
-
-el(
-"strong",
-u.nickname + " · " +
-(u.role === "admin" ? "관리자" : "작업자") +
-(u.id === uid ? " (본인)" : ""),
-r
+const r = el(
+"div",
+"",
+$("users"),
+"item"
 );
 
 el(
+
+"strong",
+
+u.nickname + " · " +
+
+(u.role === "admin" ? "관리자" : "작업자") +
+
+(u.id === uid ? " (본인)" : ""),
+
+r
+
+);
+
+el(
+
 "p",
+
 (u.approved ? "승인 완료" : "승인 대기") +
+
 " · ID " + u.id.slice(-6),
+
 r,
 "muted"
+
 );
 
 if(u.id === uid)continue;
 
 const active = calls.some(
+
 c=>c.workerUid === u.id
+
 );
 
 button(
+
 r,
+
 u.approved ? "승인 취소" : "승인",
+
 async ()=>{
 
 if(confirm("승인 상태를 변경하시겠습니까?")){
 
 await updateDoc(
+
 doc(db,"users",u.id),
+
 {approved:!u.approved}
+
 );
 
 }
 
 },
+
 !live || active
+
 );
 
 button(
+
 r,
+
 u.role === "admin"
+
 ? "작업자로 변경"
+
 : "관리자로 변경",
+
 async ()=>{
 
 if(confirm("권한을 변경하시겠습니까?")){
 
 await updateDoc(
+
 doc(db,"users",u.id),
+
 {
+
 role:u.role === "admin"
+
 ? "worker"
+
 : "admin"
+
 }
+
 );
 
 }
 
 },
+
 !live || active || !u.approved
+
 );
 
 button(
+
 r,
+
 "삭제",
+
 async ()=>{
 
 if(confirm("사용자 등록을 삭제하시겠습니까?")){
 
 await deleteDoc(
+
 doc(db,"users",u.id)
+
 );
 
 }
 
 },
+
 !live || active,
+
 "danger"
+
 );
 
 }
@@ -815,33 +1113,53 @@ doc(db,"users",u.id)
 if(!history.length){
 
 el(
+
 "p",
 "저장된 이력이 없습니다.",
 $("history")
+
 );
 
 }
 
 for(const c of history){
 
-const r = el("div","",$("history"),"item");
-
-el(
-"strong",
-c.dock + "번 도크 · " +
-(c.type === "loading" ? "상차" : "하차"),
-r
+const r = el(
+"div",
+"",
+$("history"),
+"item"
 );
 
 el(
+
+"strong",
+
+c.dock + "번 도크 · " +
+
+(c.type === "loading" ? "상차" : "하차"),
+
+r
+
+);
+
+el(
+
 "p",
 "담당: " + (c.workerName || c.workerUid),
 r
+
 );
 
 el("p","호출: " + date(c.createdAt),r);
+
+el("p","접수: " + date(c.acceptedAt),r);
+
 el("p","종료: " + date(c.closedAt),r);
-el("p",timing(c),r);
+
+el("p",timing(c),r,"timer");
+
+el("p","✓ 작업 완료",r);
 
 }
 
@@ -851,14 +1169,20 @@ el("p",timing(c),r);
 
 setInterval(()=>{
 
-document.querySelectorAll("[data-call]").forEach(e=>{
+document.querySelectorAll(
+"[data-call]"
+).forEach(e=>{
 
 const c = calls.find(
+
 x=>x.id === e.dataset.call
+
 );
 
 if(c){
+
 e.textContent = timing(c);
+
 }
 
 });
@@ -870,36 +1194,49 @@ e.textContent = timing(c);
 async function create(type){
 
 const ids = [...selected].sort(
+
 (a,b)=>Number(a)-Number(b)
+
 );
 
 const owner = uid;
 
 if(!ids.length || !live || me?.role !== "admin"){
+
 throw Error("호출할 도크를 선택하세요.");
+
 }
 
 const entries = ids.map(id=>({
+
 id,
 r:doc(db,"calls",id),
 h:doc(collection(db,"history")).id
+
 }));
 
 await runTransaction(db,async tx=>{
 
 const snapshots = await Promise.all(
+
 entries.map(e=>tx.get(e.r))
+
 );
 
 const conflicts = entries.filter(
+
 (e,i)=>snapshots[i].exists()
+
 );
 
 if(conflicts.length){
 
 throw Error(
+
 conflicts.map(e=>e.id).join(", ") +
-"번 도크가 이미 호출되었습니다. 이번 일괄 호출은 등록되지 않았습니다."
+
+"번 도크가 이미 호출되었습니다. 다시 선택해 주세요."
+
 );
 
 }
@@ -907,6 +1244,7 @@ conflicts.map(e=>e.id).join(", ") +
 for(const {id,r,h} of entries){
 
 tx.set(r,{
+
 dock:id,
 type,
 status:"waiting",
@@ -914,6 +1252,7 @@ adminUid:owner,
 workerUid:"",
 createdAt:serverTimestamp(),
 historyId:h
+
 });
 
 }
@@ -921,14 +1260,21 @@ historyId:h
 });
 
 for(const id of ids){
+
 selected.delete(id);
+
 }
 
 message(
+
 ids.join(", ") +
+
 "번 도크 " +
+
 ids.length +
+
 "건 일괄 호출 완료"
+
 );
 
 }
@@ -942,7 +1288,9 @@ if(busy || !live || me?.role !== "admin")return;
 for(let i=7;i<=34;i++){
 
 if(!calls.some(c=>c.id === String(i))){
+
 selected.add(String(i));
+
 }
 
 }
@@ -956,95 +1304,125 @@ render();
 $("clearSelection").onclick = ()=>{
 
 selected.clear();
+
 render();
 
 };
 
-// 작업 접수 및 완료 요청
+// 작업자 선착순 접수
 
-async function transition(id,kind){
+async function acceptCall(id,historyId){
+
+const worker = uid;
+const workerName = me.nickname;
 
 await runTransaction(db,async tx=>{
 
 const r = doc(db,"calls",id);
+
 const s = await tx.get(r);
+
 const c = s.data();
 
-if(!c){
-throw Error("종료된 호출입니다.");
-}
-
-if(kind === "accept"){
-
-if(c.status !== "waiting"){
-throw Error("이미 접수된 호출입니다.");
-}
-
-tx.update(r,{
-status:"working",
-workerUid:uid,
-workerName:me.nickname,
-acceptedAt:serverTimestamp()
-});
-
-}else{
-
 if(
-c.status !== "working" ||
-c.workerUid !== uid
+
+!c ||
+c.status !== "waiting" ||
+c.historyId !== historyId
+
 ){
-throw Error("본인 작업만 완료할 수 있습니다.");
+
+throw Error("이미 접수되었거나 변경된 호출입니다.");
+
 }
 
 tx.update(r,{
-status:"finish_waiting",
-finishedAt:serverTimestamp()
-});
 
-}
+status:"working",
+workerUid:worker,
+workerName:workerName,
+acceptedAt:serverTimestamp()
+
+});
 
 });
 
 message(
-id + "번 도크 " +
-(kind === "accept" ? "접수 완료" : "완료 요청")
+
+id + "번 도크 작업 접수 완료"
+
 );
 
 }
 
-// 관리자 최종 종료 및 이력 저장
+// 작업자 직접 종료 및 작업 이력 저장
 
-async function close(id){
+async function finishCall(id,historyId){
 
-if(!confirm(id+"번 도크 최종 종료하시겠습니까?")){
+if(!confirm(
+
+id + "번 도크 작업을 종료하시겠습니까?"
+
+)){
+
 return;
+
 }
+
+const worker = uid;
 
 await runTransaction(db,async tx=>{
 
 const r = doc(db,"calls",id);
+
 const s = await tx.get(r);
+
 const c = s.data();
 
-if(c?.status !== "finish_waiting" || !c.historyId){
-throw Error("종료할 수 없는 호출입니다.");
+if(
+
+!c ||
+c.status !== "working" ||
+c.workerUid !== worker ||
+!c.historyId ||
+c.historyId !== historyId
+
+){
+
+throw Error("본인이 접수한 현재 작업만 종료할 수 있습니다.");
+
 }
 
+// 작업 이력 저장
+
 tx.set(
+
 doc(db,"history",c.historyId),
+
 {
+
 ...c,
+status:"completed",
+finishedAt:serverTimestamp(),
 closedAt:serverTimestamp(),
-closedBy:uid
+closedBy:worker
+
 }
+
 );
+
+// 도크 즉시 해제
 
 tx.delete(r);
 
 });
 
 message(
-id + "번 도크 최종 종료 및 이력 저장 완료"
+
+id +
+
+"번 도크 작업 종료 완료. 재호출 가능합니다."
+
 );
 
 }
@@ -1052,9 +1430,11 @@ id + "번 도크 최종 종료 및 이력 저장 완료"
 // 상차 및 하차 호출 버튼
 
 $("load").onclick = ()=>
+
 action(()=>create("loading"));
 
 $("unload").onclick = ()=>
+
 action(()=>create("unloading"));
 
 </script>
