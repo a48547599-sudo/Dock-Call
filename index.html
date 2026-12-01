@@ -24,13 +24,14 @@ input{width:100%;border:1px solid #cbd5e1;margin-bottom:10px}
 .row,.stats{display:flex;gap:8px;flex-wrap:wrap}
 .row>*{flex:1}
 .stat{flex:1;background:#eef2f8;border-radius:10px;padding:12px 4px;text-align:center;font-size:13px}
-.stat strong{display:block;font-size:30px;margin-top:8px}
+.stat strong{display:block;font-size:26px;margin-top:8px}
 #docks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .dock{background:#e8edf2;color:#142d46;font-size:22px}
-.dock small{display:block;font-size:11px;margin-top:5px}
+.dock small{display:block;font-size:11px}
 .dock.selected{outline:3px solid #142d46;background:#142d46;color:white}
 .waiting{background:#fef3c7;color:#92400e}
 .working{background:#dbeafe;color:#1d4ed8}
+.finish_waiting{background:#f3e8ff;color:#7e22ce}
 .item{padding:14px 0;border-bottom:1px solid #e2e8f0}
 .item p{margin:8px 0}
 .item button{margin:4px 4px 0 0}
@@ -39,9 +40,6 @@ input{width:100%;border:1px solid #cbd5e1;margin-bottom:10px}
 #message{overflow-wrap:anywhere}
 .load{background:#2563eb}
 .unload{background:#0f766e}
-.complete{background:#0f766e;width:100%}
-.full{width:100%}
-.timer{font-size:17px;font-weight:bold;color:#2563eb}
 </style>
 </head>
 
@@ -62,7 +60,7 @@ input{width:100%;border:1px solid #cbd5e1;margin-bottom:10px}
 <section id="login" hidden>
 <h2>닉네임 접속</h2>
 <input id="nickname" maxlength="30" placeholder="닉네임 입력">
-<button id="join" class="full">접속하기</button>
+<button id="join">접속하기</button>
 </section>
 
 <section id="profile" hidden>
@@ -86,12 +84,12 @@ input{width:100%;border:1px solid #cbd5e1;margin-bottom:10px}
 <section>
 <div class="stats">
 
-<div class="stat waiting">
+<div class="stat">
 접수 대기
 <strong id="waiting">0</strong>
 </div>
 
-<div class="stat working">
+<div class="stat">
 작업 중
 <strong id="working">0</strong>
 </div>
@@ -100,6 +98,7 @@ input{width:100%;border:1px solid #cbd5e1;margin-bottom:10px}
 </section>
 
 <section id="adminPanel" hidden>
+
 <h2>도크 번호 선택</h2>
 
 <div id="docks"></div>
@@ -136,13 +135,13 @@ input{width:100%;border:1px solid #cbd5e1;margin-bottom:10px}
 
 import {
 initializeApp
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
 
 import {
 getAuth,
 signInAnonymously,
 onAuthStateChanged
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 
 import {
 getFirestore,
@@ -156,21 +155,21 @@ serverTimestamp,
 query,
 orderBy,
 limit
-} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
-const firebaseConfig = {
-apiKey:"AIzaSyALVI5SNfbBXKI_oF4GegsSZJvqTQkaK30",
-authDomain:"dock-call.firebaseapp.com",
-projectId:"dock-call",
-storageBucket:"dock-call.firebasestorage.app",
-messagingSenderId:"360137254876",
-appId:"1:360137254876:web:edf58c943536fba4fcd119"
-};
+const app = initializeApp({
 
-const app = initializeApp(firebaseConfig);
+apiKey:'AIzaSyALVI5SNfbBXKI_oF4GegsSZJvqTQkaK30',
+authDomain:'dock-call.firebaseapp.com',
+projectId:'dock-call',
+storageBucket:'dock-call.firebasestorage.app',
+messagingSenderId:'360137254876',
+appId:'1:360137254876:web:edf58c943536fba4fcd119'
+
+});
+
 const auth = getAuth(app);
 const db = getFirestore(app);
-
 const $ = id => document.getElementById(id);
 
 let uid;
@@ -189,23 +188,25 @@ let audio;
 let enabled = false;
 
 const labels = {
-waiting:"접수 대기",
-working:"작업 중"
+waiting:'접수 대기',
+working:'작업 중'
 };
 
 const show = (id,v) => $(id).hidden = !v;
 
 const message = t => {
-$("message").textContent = t;
+$('message').textContent = t;
 };
 
 const error = e => {
 console.error(e);
-message("처리 실패: " + (e.message || e));
+message('처리 실패: '+(e.message || e));
 };
 
 function clear(){
+
 streams.forEach(f=>f());
+
 streams = [];
 calls = [];
 users = [];
@@ -213,7 +214,9 @@ history = [];
 live = false;
 baseline = null;
 historyBaseline = null;
+
 selected.clear();
+
 }
 
 async function action(fn){
@@ -237,6 +240,7 @@ render();
 function el(tag,text,parent,cls){
 
 const e = document.createElement(tag);
+
 e.textContent = text;
 
 if(cls)e.className = cls;
@@ -247,11 +251,12 @@ return e;
 
 }
 
-function button(parent,text,fn,disabled=false,cls=""){
+function button(parent,text,fn,disabled=false,cls=''){
 
-const b = el("button",text,parent,cls);
+const b = el('button',text,parent,cls);
 
 b.disabled = disabled || busy;
+
 b.onclick = ()=>action(fn);
 
 return b;
@@ -266,7 +271,7 @@ if(!enabled)return;
 
 try{
 
-if(audio?.state === "running"){
+if(audio?.state === 'running'){
 
 const o = audio.createOscillator();
 const g = audio.createGain();
@@ -290,14 +295,15 @@ console.warn(e);
 
 }
 
-$("sound").onclick = async ()=>{
+$('sound').onclick = async ()=>{
 
 try{
 
 if(enabled){
 
 enabled = false;
-$("sound").textContent = "알림 켜기";
+
+$('sound').textContent = '알림 켜기';
 
 return;
 
@@ -315,7 +321,7 @@ await audio.resume();
 
 enabled = true;
 
-$("sound").textContent = "알림 끄기";
+$('sound').textContent = '알림 끄기';
 
 beep();
 
@@ -330,12 +336,13 @@ error(e);
 onAuthStateChanged(auth,async u=>{
 
 stopProfile?.();
+
 clear();
 
 me = null;
 uid = u?.uid;
 
-["login","profile","dashboard"].forEach(
+['login','profile','dashboard'].forEach(
 x=>show(x,false)
 );
 
@@ -353,7 +360,7 @@ return;
 
 stopProfile = onSnapshot(
 
-doc(db,"users",uid),
+doc(db,'users',uid),
 
 s=>{
 
@@ -361,22 +368,22 @@ const old = me;
 
 me = s.exists() ? s.data() : null;
 
-show("login",!me);
-show("profile",!!me);
-show("dashboard",!!me?.approved);
+show('login',!me);
+show('profile',!!me);
+show('dashboard',!!me?.approved);
 
 if(!me?.approved){
 
 clear();
 
-$("connection").textContent =
-"Firebase 인증 연결 완료";
+$('connection').textContent =
+'Firebase 인증 연결 완료';
 
 if(me){
 
-$("profileText").textContent =
+$('profileText').textContent =
 me.nickname +
-"님, 관리자 승인 대기 중입니다.";
+'님, 관리자 승인 대기 중입니다.';
 
 }
 
@@ -384,18 +391,18 @@ return;
 
 }
 
-const admin = me.role === "admin";
+const admin = me.role === 'admin';
 
-$("profileText").textContent =
+$('profileText').textContent =
 me.nickname +
-"님 접속 완료 (" +
-(admin ? "관리자" : "작업자") +
-")";
+'님 접속 완료 (' +
+(admin ? '관리자' : '작업자') +
+')';
 
 [
-"approval",
-"adminPanel",
-"historyPanel"
+'approval',
+'adminPanel',
+'historyPanel'
 ].forEach(x=>show(x,admin));
 
 if(old?.role !== me.role){
@@ -412,7 +419,7 @@ streams.push(
 
 onSnapshot(
 
-collection(db,"calls"),
+collection(db,'calls'),
 
 {includeMetadataChanges:true},
 
@@ -427,9 +434,9 @@ live =
 !s.metadata.fromCache &&
 !s.metadata.hasPendingWrites;
 
-$("connection").textContent = live
-? "실시간 데이터 연결 완료"
-: "서버 연결 확인 중";
+$('connection').textContent = live
+? '실시간 데이터 연결 완료'
+: '서버 연결 확인 중';
 
 if(live){
 
@@ -437,12 +444,10 @@ const next = new Map(
 
 calls.map(c=>[
 c.id,
-c.historyId + ":" + c.status
+c.historyId + ':' + c.status
 ])
 
 );
-
-// 작업자 신규 호출 알림
 
 if(
 
@@ -450,10 +455,10 @@ if(
 baseline &&
 calls.some(c=>
 
-c.status === "waiting" &&
+c.status === 'waiting' &&
 
 baseline.get(c.id) !==
-c.historyId + ":" + c.status
+c.historyId + ':' + c.status
 
 )
 
@@ -461,7 +466,7 @@ c.historyId + ":" + c.status
 
 beep();
 
-message("새로운 도크 호출이 등록되었습니다.");
+message('새로운 도크 호출이 등록되었습니다.');
 
 }
 
@@ -476,7 +481,9 @@ render();
 e=>{
 
 live = false;
+
 render();
+
 error(e);
 
 }
@@ -487,13 +494,13 @@ error(e);
 
 if(admin){
 
-// 사용자 관리 목록
+// 사용자 관리
 
 streams.push(
 
 onSnapshot(
 
-collection(db,"users"),
+collection(db,'users'),
 
 s=>{
 
@@ -512,16 +519,20 @@ error
 
 );
 
-// 작업 이력 및 관리자 종료 알림
+// 작업 이력 및 종료 알림
 
 streams.push(
 
 onSnapshot(
 
 query(
-collection(db,"history"),
-orderBy("closedAt","desc"),
+
+collection(db,'history'),
+
+orderBy('closedAt','desc'),
+
 limit(100)
+
 ),
 
 {includeMetadataChanges:true},
@@ -534,31 +545,35 @@ id:d.id
 }));
 
 if(
+
 !s.metadata.fromCache &&
 !s.metadata.hasPendingWrites
+
 ){
 
 const next = new Set(
+
 history.map(c=>c.id)
+
 );
 
 if(historyBaseline){
 
-const completed = history.filter(
+const added = history.filter(
+
 c=>!historyBaseline.has(c.id)
+
 );
 
-if(completed.length){
+if(added.length){
 
 beep();
 
 message(
 
-completed.map(
-c=>c.dock+"번"
-).join(", ") +
+added.map(c=>c.dock+'번').join(', ') +
 
-" 도크 작업 종료 완료. 재호출 가능합니다."
+' 도크 종료 또는 취소 처리 완료'
 
 );
 
@@ -592,7 +607,7 @@ e=>{
 
 clear();
 
-show("dashboard",false);
+show('dashboard',false);
 
 error(e);
 
@@ -604,26 +619,26 @@ error(e);
 
 // 닉네임 등록
 
-$("join").onclick = ()=>action(async ()=>{
+$('join').onclick = ()=>action(async ()=>{
 
-const nickname = $("nickname").value.trim();
+const nickname = $('nickname').value.trim();
 
 if(!uid || !nickname || nickname.length > 30){
 
-throw Error("닉네임을 1~30자로 입력하세요.");
+throw Error('닉네임을 1~30자로 입력하세요.');
 
 }
 
 await runTransaction(db,async tx=>{
 
-const r = doc(db,"users",uid);
+const r = doc(db,'users',uid);
 
 if(!(await tx.get(r)).exists()){
 
 tx.set(r,{
 
 nickname,
-role:"worker",
+role:'worker',
 approved:false,
 createdAt:serverTimestamp()
 
@@ -633,7 +648,7 @@ createdAt:serverTimestamp()
 
 });
 
-message("등록 완료. 관리자 승인을 기다려 주세요.");
+message('등록 완료. 관리자 승인을 기다려 주세요.');
 
 });
 
@@ -641,7 +656,7 @@ message("등록 완료. 관리자 승인을 기다려 주세요.");
 
 function date(t){
 
-return t?.toDate?.().toLocaleString("ko-KR") || "-";
+return t?.toDate?.().toLocaleString('ko-KR') || '-';
 
 }
 
@@ -656,11 +671,11 @@ function duration(a,b){
 const x = ms(a);
 
 const y =
-typeof b === "number"
+typeof b === 'number'
 ? b
 : ms(b);
 
-if(x === null || y === null)return "-";
+if(x === null || y === null)return '-';
 
 const s = Math.max(
 0,
@@ -673,31 +688,35 @@ Math.floor(s/3600),
 Math.floor(s/60)%60,
 s%60
 
-].map(n=>
-String(n).padStart(2,"0")
-).join(":");
+].map(n=>String(n).padStart(2,'0')).join(':');
 
 }
 
 function timing(c){
 
-return "대기 " +
+return '대기 ' +
 
 duration(
+
 c.createdAt,
-c.acceptedAt || Date.now()
+
+c.acceptedAt || c.closedAt || Date.now()
+
 ) +
 
-" · 작업 " +
+' · 작업 ' +
 
 (c.acceptedAt
 
 ? duration(
+
 c.acceptedAt,
+
 c.finishedAt || c.closedAt || Date.now()
+
 )
 
-: "-");
+: '-');
 
 }
 
@@ -707,7 +726,7 @@ function render(){
 
 if(!me?.approved)return;
 
-const admin = me.role === "admin";
+const admin = me.role === 'admin';
 
 Object.keys(labels).forEach(k=>{
 
@@ -734,7 +753,7 @@ selected.delete(id);
 
 }
 
-$("docks").replaceChildren();
+$('docks').replaceChildren();
 
 for(let i=7;i<=34;i++){
 
@@ -744,29 +763,29 @@ const c = calls.find(x=>x.id === id);
 
 const b = el(
 
-"button",
+'button',
 id,
-$("docks"),
+$('docks'),
 
-"dock " +
+'dock ' +
 
-(selected.has(id) ? "selected " : "") +
+(selected.has(id) ? 'selected ' : '') +
 
-(c?.status || "")
+(c?.status || '')
 
 );
 
 if(c){
 
 el(
-"small",
-labels[c.status] || "사용 중",
+
+'small',
+
+labels[c.status] || '이전 버전 작업',
+
 b
+
 );
-
-}else if(selected.has(id)){
-
-el("small","✓ 선택",b);
 
 }
 
@@ -774,8 +793,11 @@ b.disabled =
 !!c || busy || !live || !admin;
 
 b.setAttribute(
-"aria-pressed",
+
+'aria-pressed',
+
 String(selected.has(id))
+
 );
 
 b.onclick = ()=>{
@@ -802,48 +824,48 @@ const ids = [...selected].sort(
 
 );
 
-$("selectedText").textContent = ids.length
+$('selectedText').textContent = ids.length
 
-? ids.length + "개 선택: " + ids.join(", ") + "번"
+? ids.length + '개 선택: ' + ids.join(', ') + '번'
 
-: "호출할 도크를 선택하세요.";
+: '호출할 도크를 선택하세요.';
 
-$("load").textContent =
-"상차 호출 (" + ids.length + ")";
+$('load').textContent =
+'상차 호출 (' + ids.length + ')';
 
-$("unload").textContent =
-"하차 호출 (" + ids.length + ")";
+$('unload').textContent =
+'하차 호출 (' + ids.length + ')';
 
-$("load").disabled =
-$("unload").disabled =
+$('load').disabled =
+$('unload').disabled =
 
 busy || !live || !admin || !ids.length;
 
-$("selectAll").disabled =
+$('selectAll').disabled =
 
 busy || !live || !admin || occupied.size >= 28;
 
-$("clearSelection").disabled =
+$('clearSelection').disabled =
 
 busy || !ids.length;
 
 // 실시간 호출 현황
 
-$("calls").replaceChildren();
+$('calls').replaceChildren();
 
 if(!calls.length){
 
 el(
 
-"p",
+'p',
 
 live
 
-? "현재 등록된 호출이 없습니다."
+? '현재 등록된 호출이 없습니다.'
 
-: "호출 현황 연결 중...",
+: '호출 현황 연결 중...',
 
-$("calls")
+$('calls')
 
 );
 
@@ -856,36 +878,44 @@ for(const c of [...calls].sort(
 )){
 
 const r = el(
-"div",
-"",
-$("calls"),
-"item"
+
+'div',
+'',
+$('calls'),
+'item'
+
 );
 
 el(
 
-"strong",
+'strong',
 
-c.dock + "번 도크 · " +
+c.dock + '번 도크 · ' +
 
-(c.type === "loading" ? "상차" : "하차"),
+(c.type === 'loading' ? '상차' : '하차'),
 
 r
 
 );
 
 el(
-"p",
-labels[c.status] || "이전 버전 작업",
+
+'p',
+
+labels[c.status] || '이전 버전 작업',
+
 r
+
 );
 
 el(
 
-"p",
-"호출: " + date(c.createdAt),
+'p',
+
+'호출: ' + date(c.createdAt),
+
 r,
-"muted"
+'muted'
 
 );
 
@@ -893,9 +923,9 @@ if(c.workerUid){
 
 el(
 
-"p",
+'p',
 
-"담당: " +
+'담당: ' +
 
 (
 
@@ -907,7 +937,7 @@ u=>u.id === c.workerUid
 
 (c.workerUid === uid
 ? me.nickname
-: "다른 작업자")
+: '다른 작업자')
 
 ),
 
@@ -918,23 +948,29 @@ r
 }
 
 const t = el(
-"p",
+
+'p',
+
 timing(c),
-r,
-"timer"
+
+r
+
 );
 
 t.dataset.call = c.id;
 
-// 작업자 접수
+// 작업자 작업 접수
 
-if(!admin && c.status === "waiting"){
+if(!admin && c.status === 'waiting'){
 
 button(
 
 r,
-"작업 접수",
+
+'작업 접수',
+
 ()=>acceptCall(c.id,c.historyId),
+
 !live
 
 );
@@ -946,7 +982,7 @@ r,
 if(
 
 !admin &&
-c.status === "working" &&
+c.status === 'working' &&
 c.workerUid === uid
 
 ){
@@ -954,10 +990,59 @@ c.workerUid === uid
 button(
 
 r,
-"작업 종료",
-()=>finishCall(c.id,c.historyId),
+
+'작업 종료',
+
+()=>finishCall(
+
+c.id,
+c.historyId,
+'working',
+false
+
+),
+
 !live,
-"complete"
+
+'unload'
+
+);
+
+}
+
+// 관리자 호출 취소 및 강제 종료
+// 확인창 없이 즉시 처리
+
+if(
+
+admin &&
+
+['waiting','working','finish_waiting'].includes(c.status)
+
+){
+
+button(
+
+r,
+
+c.status === 'waiting'
+
+? '호출 취소'
+
+: '강제 종료',
+
+()=>finishCall(
+
+c.id,
+c.historyId,
+c.status,
+true
+
+),
+
+!live,
+
+'danger'
 
 );
 
@@ -967,29 +1052,31 @@ r,
 
 // 관리자 사용자 관리
 
-$("users").replaceChildren();
-$("history").replaceChildren();
+$('users').replaceChildren();
+$('history').replaceChildren();
 
 if(!admin)return;
 
 for(const u of users){
 
 const r = el(
-"div",
-"",
-$("users"),
-"item"
+
+'div',
+'',
+$('users'),
+'item'
+
 );
 
 el(
 
-"strong",
+'strong',
 
-u.nickname + " · " +
+u.nickname + ' · ' +
 
-(u.role === "admin" ? "관리자" : "작업자") +
+(u.role === 'admin' ? '관리자' : '작업자') +
 
-(u.id === uid ? " (본인)" : ""),
+(u.id === uid ? ' (본인)' : ''),
 
 r
 
@@ -997,14 +1084,14 @@ r
 
 el(
 
-"p",
+'p',
 
-(u.approved ? "승인 완료" : "승인 대기") +
+(u.approved ? '승인 완료' : '승인 대기') +
 
-" · ID " + u.id.slice(-6),
+' · ID ' + u.id.slice(-6),
 
 r,
-"muted"
+'muted'
 
 );
 
@@ -1020,15 +1107,15 @@ button(
 
 r,
 
-u.approved ? "승인 취소" : "승인",
+u.approved ? '승인 취소' : '승인',
 
 async ()=>{
 
-if(confirm("승인 상태를 변경하시겠습니까?")){
+if(confirm('승인 상태를 변경하시겠습니까?')){
 
 await updateDoc(
 
-doc(db,"users",u.id),
+doc(db,'users',u.id),
 
 {approved:!u.approved}
 
@@ -1046,27 +1133,27 @@ button(
 
 r,
 
-u.role === "admin"
+u.role === 'admin'
 
-? "작업자로 변경"
+? '작업자로 변경'
 
-: "관리자로 변경",
+: '관리자로 변경',
 
 async ()=>{
 
-if(confirm("권한을 변경하시겠습니까?")){
+if(confirm('권한을 변경하시겠습니까?')){
 
 await updateDoc(
 
-doc(db,"users",u.id),
+doc(db,'users',u.id),
 
 {
 
-role:u.role === "admin"
+role:u.role === 'admin'
 
-? "worker"
+? 'worker'
 
-: "admin"
+: 'admin'
 
 }
 
@@ -1084,15 +1171,15 @@ button(
 
 r,
 
-"삭제",
+'삭제',
 
 async ()=>{
 
-if(confirm("사용자 등록을 삭제하시겠습니까?")){
+if(confirm('사용자 등록을 삭제하시겠습니까?')){
 
 await deleteDoc(
 
-doc(db,"users",u.id)
+doc(db,'users',u.id)
 
 );
 
@@ -1102,7 +1189,7 @@ doc(db,"users",u.id)
 
 !live || active,
 
-"danger"
+'danger'
 
 );
 
@@ -1114,9 +1201,11 @@ if(!history.length){
 
 el(
 
-"p",
-"저장된 이력이 없습니다.",
-$("history")
+'p',
+
+'저장된 이력이 없습니다.',
+
+$('history')
 
 );
 
@@ -1125,19 +1214,21 @@ $("history")
 for(const c of history){
 
 const r = el(
-"div",
-"",
-$("history"),
-"item"
+
+'div',
+'',
+$('history'),
+'item'
+
 );
 
 el(
 
-"strong",
+'strong',
 
-c.dock + "번 도크 · " +
+c.dock + '번 도크 · ' +
 
-(c.type === "loading" ? "상차" : "하차"),
+(c.type === 'loading' ? '상차' : '하차'),
 
 r
 
@@ -1145,21 +1236,43 @@ r
 
 el(
 
-"p",
-"담당: " + (c.workerName || c.workerUid),
+'p',
+
+'담당: ' +
+
+(c.workerName || c.workerUid || '미접수'),
+
 r
 
 );
 
-el("p","호출: " + date(c.createdAt),r);
+el(
 
-el("p","접수: " + date(c.acceptedAt),r);
+'p',
 
-el("p","종료: " + date(c.closedAt),r);
+'처리: ' +
 
-el("p",timing(c),r,"timer");
+({
 
-el("p","✓ 작업 완료",r);
+completed:'정상 종료',
+forced:'강제 종료',
+cancelled:'호출 취소'
+
+}[c.status] || '기존 종료') +
+
+' · ' +
+
+(c.closedByName || c.closedBy || '-'),
+
+r
+
+);
+
+el('p','호출: ' + date(c.createdAt),r);
+
+el('p','종료: ' + date(c.closedAt),r);
+
+el('p',timing(c),r);
 
 }
 
@@ -1170,7 +1283,9 @@ el("p","✓ 작업 완료",r);
 setInterval(()=>{
 
 document.querySelectorAll(
-"[data-call]"
+
+'[data-call]'
+
 ).forEach(e=>{
 
 const c = calls.find(
@@ -1201,17 +1316,19 @@ const ids = [...selected].sort(
 
 const owner = uid;
 
-if(!ids.length || !live || me?.role !== "admin"){
+if(!ids.length || !live || me?.role !== 'admin'){
 
-throw Error("호출할 도크를 선택하세요.");
+throw Error('호출할 도크를 선택하세요.');
 
 }
 
 const entries = ids.map(id=>({
 
 id,
-r:doc(db,"calls",id),
-h:doc(collection(db,"history")).id
+
+r:doc(db,'calls',id),
+
+h:doc(collection(db,'history')).id
 
 }));
 
@@ -1233,9 +1350,9 @@ if(conflicts.length){
 
 throw Error(
 
-conflicts.map(e=>e.id).join(", ") +
+conflicts.map(e=>e.id).join(', ') +
 
-"번 도크가 이미 호출되었습니다. 다시 선택해 주세요."
+'번 도크가 이미 호출되었습니다. 이번 일괄 호출은 등록되지 않았습니다.'
 
 );
 
@@ -1247,9 +1364,9 @@ tx.set(r,{
 
 dock:id,
 type,
-status:"waiting",
+status:'waiting',
 adminUid:owner,
-workerUid:"",
+workerUid:'',
 createdAt:serverTimestamp(),
 historyId:h
 
@@ -1267,13 +1384,13 @@ selected.delete(id);
 
 message(
 
-ids.join(", ") +
+ids.join(', ') +
 
-"번 도크 " +
+'번 도크 ' +
 
 ids.length +
 
-"건 일괄 호출 완료"
+'건 일괄 호출 완료'
 
 );
 
@@ -1281,9 +1398,9 @@ ids.length +
 
 // 빈 도크 전체 선택
 
-$("selectAll").onclick = ()=>{
+$('selectAll').onclick = ()=>{
 
-if(busy || !live || me?.role !== "admin")return;
+if(busy || !live || me?.role !== 'admin')return;
 
 for(let i=7;i<=34;i++){
 
@@ -1301,7 +1418,7 @@ render();
 
 // 선택 전체 해제
 
-$("clearSelection").onclick = ()=>{
+$('clearSelection').onclick = ()=>{
 
 selected.clear();
 
@@ -1318,94 +1435,137 @@ const workerName = me.nickname;
 
 await runTransaction(db,async tx=>{
 
-const r = doc(db,"calls",id);
+const r = doc(db,'calls',id);
 
-const s = await tx.get(r);
-
-const c = s.data();
+const c = (await tx.get(r)).data();
 
 if(
 
 !c ||
-c.status !== "waiting" ||
+c.status !== 'waiting' ||
 c.historyId !== historyId
 
 ){
 
-throw Error("이미 접수되었거나 변경된 호출입니다.");
+throw Error('이미 접수되었거나 변경된 호출입니다.');
 
 }
 
 tx.update(r,{
 
-status:"working",
+status:'working',
 workerUid:worker,
-workerName:workerName,
+workerName,
 acceptedAt:serverTimestamp()
 
 });
 
 });
 
-message(
-
-id + "번 도크 작업 접수 완료"
-
-);
+message(id + '번 도크 접수 완료');
 
 }
 
-// 작업자 직접 종료 및 작업 이력 저장
+// 작업자 종료 및 관리자 강제 종료
 
-async function finishCall(id,historyId){
+async function finishCall(id,historyId,expected,force){
 
-if(!confirm(
+// 작업자만 종료 확인창 표시
+// 관리자는 확인창 없이 즉시 처리
 
-id + "번 도크 작업을 종료하시겠습니까?"
+if(
 
-)){
+!force &&
+
+!confirm(id + '번 도크 작업을 종료하시겠습니까?')
+
+){
 
 return;
 
 }
 
-const worker = uid;
+const actor = uid;
+const actorName = me.nickname;
+
+if(
+
+!live ||
+!me.approved ||
+
+(force
+? me.role !== 'admin'
+: me.role !== 'worker')
+
+){
+
+throw Error('처리 권한이 없습니다.');
+
+}
 
 await runTransaction(db,async tx=>{
 
-const r = doc(db,"calls",id);
+const r = doc(db,'calls',id);
 
-const s = await tx.get(r);
-
-const c = s.data();
+const c = (await tx.get(r)).data();
 
 if(
 
 !c ||
-c.status !== "working" ||
-c.workerUid !== worker ||
-!c.historyId ||
-c.historyId !== historyId
+!historyId ||
+c.historyId !== historyId ||
+c.status !== expected
 
 ){
 
-throw Error("본인이 접수한 현재 작업만 종료할 수 있습니다.");
+throw Error('호출 상태가 변경되었습니다. 다시 확인하세요.');
 
 }
+
+if(
+
+!force &&
+
+(
+
+c.status !== 'working' ||
+c.workerUid !== actor
+
+)
+
+){
+
+throw Error('본인 작업만 종료할 수 있습니다.');
+
+}
+
+const status = force
+
+? (c.status === 'waiting'
+? 'cancelled'
+: 'forced')
+
+: 'completed';
 
 // 작업 이력 저장
 
 tx.set(
 
-doc(db,"history",c.historyId),
+doc(db,'history',historyId),
 
 {
 
 ...c,
-status:"completed",
+
+status,
+
 finishedAt:serverTimestamp(),
+
 closedAt:serverTimestamp(),
-closedBy:worker
+
+closedBy:actor,
+
+closedByName:actorName
 
 }
 
@@ -1419,23 +1579,31 @@ tx.delete(r);
 
 message(
 
-id +
+id + '번 도크 ' +
 
-"번 도크 작업 종료 완료. 재호출 가능합니다."
+(force
+
+? (expected === 'waiting'
+? '호출 취소'
+: '강제 종료')
+
+: '작업 종료') +
+
+' 완료. 재호출 가능합니다.'
 
 );
 
 }
 
-// 상차 및 하차 호출 버튼
+// 상차 및 하차 호출
 
-$("load").onclick = ()=>
+$('load').onclick = ()=>
 
-action(()=>create("loading"));
+action(()=>create('loading'));
 
-$("unload").onclick = ()=>
+$('unload').onclick = ()=>
 
-action(()=>create("unloading"));
+action(()=>create('unloading'));
 
 </script>
 </body>
